@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo list</title>
+  <link rel="stylesheet" href="../shared/Base.css">
+  <script type="module" src="TodoList.js"></script>
+    <style>
+    .todo-list {
+      padding: 0;
+      list-style: none;
+    }
+
+    .todo-item {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      padding: 0.25rem 0;
+    }
+
+    .todo-done label {
+      text-decoration: line-through;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>To-do list</h1>
+
+    <form data-js="add-form">
+      <label for="new-todo">New item</label>
+      <input id="new-todo" name="text" required autocomplete="off">
+      <button type="submit">Add</button>
+    </form>
+
+    <fieldset data-js="filters">
+      <legend>Show</legend>
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="active" aria-pressed="false">Active</button>
+      <button type="button" data-filter="done" aria-pressed="false">Done</button>
+    </fieldset>
+
+    <ul class="todo-list" data-js="list"></ul>
+    <p data-js="summary" aria-live="polite"></p>
+  </main>
+</body>
+</html>
