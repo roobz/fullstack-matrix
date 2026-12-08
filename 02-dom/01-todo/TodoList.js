@@ -5,12 +5,19 @@ console.log('TodoList.js loaded');
 
 const form = document.querySelector('[data-js="add-form"]');
 const filters = document.querySelector('[data-js="filters"]');
+const filterButtons = filters.querySelectorAll('[data-filter]');
 const list = document.querySelector('[data-js="list"]');
 const summary = document.querySelector('[data-js="summary"]');
 
 const state = {
   todos: [],
   filter: 'all'
+};
+
+const FILTERS = {
+  all: () => true,
+  active: (todo) => !todo.done,
+  done: (todo) => todo.done
 };
 
 function createTodoItem(todo) {
@@ -85,17 +92,25 @@ list.addEventListener('click', (event) => {
   deleteTodo(id);
 });
 
+filters.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-filter]');
+  if (!button) return;
+
+  update({ filter: button.dataset.filter });
+});
+
 function render() {
-  const items = state.todos.map(createTodoItem);
+  const visible = state.todos.filter(FILTERS[state.filter]);
+  const items = visible.map(createTodoItem);
   list.replaceChildren(...items);
 
-  const remaining = state.todos.filter((todo) => !todo.done).length;
+  const remaining = state.todos.filter(FILTERS.active).length;
   summary.textContent = `${remaining} ${remaining === 1 ? 'item' : 'items'} left`;
+
+  for (const button of filterButtons) {
+    const isCurrent = button.dataset.filter === state.filter;
+    button.setAttribute('aria-pressed', String(isCurrent));
+  }
 }
 
 render();
-
-
-
-
-
