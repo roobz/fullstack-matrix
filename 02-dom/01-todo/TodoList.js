@@ -6,6 +6,7 @@ console.log('TodoList.js loaded');
 const form = document.querySelector('[data-js="add-form"]');
 const filters = document.querySelector('[data-js="filters"]');
 const list = document.querySelector('[data-js="list"]');
+const summary = document.querySelector('[data-js="summary"]');
 
 const state = {
   todos: [],
@@ -39,11 +40,22 @@ function createTodoItem(todo) {
   return li;
 }
 
-
 const update = (changes) => {
   Object.assign(state, changes);
   render();
 };
+
+function toggleTodo(id) {
+  update({
+    todos: state.todos.map((todo) =>
+      todo.id === id ? { ...todo, done: !todo.done } : todo
+    ),
+  });
+}
+
+function deleteTodo(id) {
+  update({ todos: state.todos.filter((todo) => todo.id !== id) });
+}
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -57,9 +69,28 @@ form.addEventListener('submit', (event) => {
   form.reset();
 });
 
+list.addEventListener('change', (event) => {
+  const checkbox = event.target;
+  if (checkbox.dataset.action !== 'toggle') return;
+
+  const id = checkbox.closest('li').dataset.id;
+  toggleTodo(id);
+});
+
+list.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action="delete"]');
+  if (!button) return;
+
+  const id = button.closest('li').dataset.id;
+  deleteTodo(id);
+});
+
 function render() {
   const items = state.todos.map(createTodoItem);
   list.replaceChildren(...items);
+
+  const remaining = state.todos.filter((todo) => !todo.done).length;
+  summary.textContent = `${remaining} ${remaining === 1 ? 'item' : 'items'} left`;
 }
 
 render();
