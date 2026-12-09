@@ -9,8 +9,10 @@ const filterButtons = filters.querySelectorAll('[data-filter]');
 const list = document.querySelector('[data-js="list"]');
 const summary = document.querySelector('[data-js="summary"]');
 
+const STORAGE_KEY = 'dom-todo:todos';
+
 const state = {
-  todos: [],
+  todos: loadJson(STORAGE_KEY, []),
   filter: 'all'
 };
 
@@ -49,6 +51,7 @@ function createTodoItem(todo) {
 
 const update = (changes) => {
   Object.assign(state, changes);
+  saveJson(STORAGE_KEY, state.todos);
   render();
 };
 
