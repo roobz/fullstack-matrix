@@ -105,7 +105,7 @@ filters.addEventListener('click', (event) => {
 function render() {
   const visible = state.todos.filter(FILTERS[state.filter]);
   const items = visible.map(createTodoItem);
-  list.replaceChildren(...items);
+  replaceChildrenKeepingFocus(list, items, form.elements.text);
 
   const remaining = state.todos.filter(FILTERS.active).length;
   summary.textContent = `${remaining} ${remaining === 1 ? 'item' : 'items'} left`;
