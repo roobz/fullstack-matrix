@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tabs</title>
+  <link rel="stylesheet" href="../shared/Base.css">
+  <script type="module" src="Tabs.js"></script>
+  <style>
+    [role="tablist"] {
+      display: flex;
+      gap: 15px;
+      border-bottom: solid 1px #ccc;
+    }
+    [role="tab"] {
+      padding: 10px 20px;
+      border: solid 2px #999;
+    }
+    [role="tab"][aria-selected="true"] {
+      font-weight: bold;
+    }
+    [role="tabpanel"] {
+      padding: 15px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tabs</h1>
+
+    <div data-js="tabs">
+      <div role="tablist" aria-label="Sections">
+        <button id="tab-news" type="button" role="tab" aria-controls="panel-news" aria-selected="true">News</button>
+        <button id="tab-weather" type="button" role="tab" aria-controls="panel-weather" aria-selected="false" tabindex="-1">Weather</button>
+        <button id="tab-sports" type="button" role="tab" aria-controls="panel-sports" aria-selected="false" tabindex="-1">Sports</button>
+      </div>
+
+      <section id="panel-news" role="tabpanel" aria-labelledby="tab-news" tabindex="0">
+        news info1 followed by news info 2
+      </section>
+      <section id="panel-weather" hidden role="tabpanel" aria-labelledby="tab-weather" tabindex="0">
+        weather info1 followed by weather info 2
+      </section>
+      <section id="panel-sports" hidden role="tabpanel" aria-labelledby="tab-sports" tabindex="0">
+        sports info1 followed by sports info 2
+      </section>
+    </div>
+
+  </main>
+</body>
+</html>

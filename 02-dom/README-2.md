@@ -12,6 +12,7 @@ How to use it:
 ## Contents
 
 - [Exercise 1: To-do list](#exercise-1-to-do-list)
+- [Exercise 2: Tabs component](#exercise-2-tabs-component)
 
 ---
 
@@ -312,3 +313,301 @@ These are the original "Done when" conditions, plus the requirements, as a check
 - [ ] Nothing in your handlers reads data back out of the DOM, such as `checkbox.checked` or a label's text.
 
 When every box is ticked, compare your code with the solution in [README.md](README.md#exercise-1-to-do-list). Differences in naming and order are fine. Look for differences in **approach**, and work out why the solution did it that way.
+
+---
+
+## Exercise 2: Tabs component
+
+Folder: `02-tabs/`, with `index.html` and `Tabs.js`.
+
+### The big picture
+
+You are building one component: a row of tabs, and under it one visible panel.
+
+```
+┌──────────────────────────────────────┐
+│ [ News ] [ Sports ] [ Weather ]      │  ← the tablist (three tab buttons)
+│──────────────────────────────────────│
+│ City council approves the new        │  ← the one visible panel
+│ transit budget.                      │     (the other two are hidden)
+└──────────────────────────────────────┘
+```
+
+This exercise is mostly about the **keyboard** and **ARIA**, not about data. It follows the ARIA "tabs" pattern, which is a fixed recipe of roles, attributes, and keys that screen readers and keyboard users already expect.
+
+Three ideas carry the whole exercise:
+
+1. **The ARIA attributes describe the component.** `role="tablist"`, `role="tab"`, and `role="tabpanel"` say what each part is. `aria-selected`, `aria-controls`, and `aria-labelledby` say how they connect and which tab is chosen. ARIA adds no behaviour: you write all of it. See [ARIA](README.md#aria).
+2. **One function changes the selection.** `selectTab(tab)` updates every tab and every panel. The click handler and the key handler only work out *which* tab to pass to it.
+3. **Roving tabindex.** Only the selected tab is in the Tab order (`tabindex="0"`). The others are `tabindex="-1"`: the arrow keys reach them, the Tab key skips them. So a keyboard user presses Tab once to get into the strip, arrows to choose, and Tab once more to get into the panel.
+
+**How this differs from Exercise 1:** there is no `state` object and no `render`. Here the selection *is* the `aria-selected` attributes. There is no data to save or redraw, and nothing is created or removed. The elements stay on the page the whole time and only their attributes change. That is a reasonable choice for a small widget like this. Once there is real data, go back to the Exercise 1 pattern.
+
+### Requirements the original leaves unstated
+
+| Unstated requirement | Why it matters | Stage |
+|---|---|---|
+| The page is served from a local server | `type="module"` scripts do not load from `file://` pages | 0 |
+| You write all the HTML yourself, three tabs and three panels, with real text in each panel | The exercise only lists the attributes | 1 |
+| The HTML starts already in the "first tab selected" state: the right `aria-selected`, `tabindex`, and `hidden` values on every element | The page is correct before the JavaScript runs, and nothing flickers when it does | 1 |
+| Every tab and every panel has an `id`, and each id is unique on the whole page | `aria-controls` and `aria-labelledby` point at ids. A second tab component on the page needs different ids | 1, 7 |
+| Tab buttons have `type="button"` | Same habit as Exercise 1: a button with no type can submit a form | 1 |
+| The tabs are **direct children** of the `tablist` element. Do not wrap each one in a `li` or `div` | The screen reader counts the tabs inside the tablist to say "2 of 3". Wrappers can break that count | 1, 8 |
+| The selected tab looks different in more than colour, for example bold text or a border | Rule 7 in [3.6](README.md#the-rules-for-every-page-in-this-course): colour is never the only signal | 2 |
+| The selected style comes from `[aria-selected="true"]` in CSS, not from an extra class | One attribute then drives both the screen reader and the look, so they cannot disagree | 2 |
+| No CSS rule gives the panels a `display` value | A `display` rule beats the `hidden` attribute, so hidden panels would still show. See [Showing and hiding](README.md#showing-and-hiding-hidden) | 2 |
+| Elements are looked up **inside the container**, not in the whole `document`. The panel lookup by id is the one exception | Then two components on one page cannot grab each other's tabs | 3, 7 |
+| The tabs go into a real array, not a NodeList | You need `indexOf` to find the current tab, and a NodeList does not have it. See [NodeList](README.md#nodelist) | 3 |
+| Each tab finds its panel through its `aria-controls` value, not by position | The HTML is then the only place the tab-to-panel link is written | 4 |
+| `aria-selected` is set to the **string** `"true"` or `"false"` | Same as `aria-pressed` in Exercise 1 | 4 |
+| `selectTab` moves focus to the chosen tab, even after a click | In Safari and Firefox on a Mac, clicking a button does not focus it. Without the `focus()` call, the arrow keys would not work after a click | 4 |
+| One `click` listener and one `keydown` listener per component, both on the tablist | Event delegation again, this time on the tablist | 5, 6 |
+| `preventDefault()` is called **only** for the keys you handle | Call it for every key and the Tab key stops working, so the user is trapped in the strip | 6 |
+| A key press that does not come from a tab is ignored | The handler then never runs with a bad index | 6 |
+| Up and Down Arrow do nothing | This strip is horizontal. The ARIA pattern uses Left and Right for horizontal tabs | 6 |
+| Arrowing to a tab selects it straight away ("automatic activation") | This is the original's choice. Read the note under the solution for when not to do it | 6 |
+| The panel's `tabindex="0"` is there because the panel holds no buttons or links of its own | Without it, Tab would jump past the panel text to whatever comes after it | 1, 8 |
+
+---
+
+### Stage 0: Setup
+
+**Goal:** an empty page in `02-tabs/` that loads your script.
+
+**Lessons:** [1.1 Serving a page](README.md#11-serving-a-page), [1.9 Scripts](README.md#19-scripts)
+
+**Steps:**
+
+1. Make the `02-tabs/` folder next to `01-todo/`.
+2. Make `index.html` from the scratch page: change the title, keep the link to `../shared/Base.css`, and point a `<script type="module">` at `Tabs.js`.
+3. Put one `console.log('Tabs.js loaded')` in `Tabs.js`.
+4. Serve the `02-dom` folder and open `http://localhost:.../02-tabs/`.
+
+**Check:** the console shows your message, with no red errors.
+
+---
+
+### Stage 1: The HTML, with all the ARIA and no JavaScript
+
+**Goal:** the markup is complete and already shows the first tab as selected. Nothing reacts to clicks yet.
+
+**Lessons:** [1.2 HTML](README.md#12-html), [2.4 The keyboard and focus](README.md#24-the-keyboard-and-focus) (the `tabindex` table), [3.6 Accessibility](README.md#36-accessibility) (ARIA)
+
+**Steps.** Inside a `main`, add a heading, then:
+
+1. A wrapper `div` with `data-js="tabs"`. The JavaScript finds the component through this.
+2. Inside it, a `div` with `role="tablist"` and an `aria-label` naming the group, for example "Sections".
+3. Inside the tablist, three `button`s, each with:
+   - `type="button"` and `role="tab"`
+   - its own `id`, such as `tab-news`
+   - `aria-controls` set to its panel's id, such as `panel-news`
+   - `aria-selected`: `"true"` on the first tab, `"false"` on the other two
+   - `tabindex="-1"` on the second and third tabs only. The first needs no `tabindex`, because a button is in the Tab order already.
+4. After the tablist (still inside the wrapper), three panels. A `section` is a good element. Each panel has:
+   - `role="tabpanel"`
+   - its own `id`, the one its tab's `aria-controls` names
+   - `aria-labelledby` set to its tab's id. This gives the panel its name.
+   - `tabindex="0"`
+   - a sentence or two of content
+   - `hidden` on the second and third panels
+
+**Hints:**
+
+- Draw the links on paper before you type: tab `id` → panel `aria-labelledby`, and tab `aria-controls` → panel `id`. Each tab and panel pair points at each other.
+- Keep the three buttons as direct children of the tablist (see the requirements table).
+
+**Check:**
+
+- Only the first panel's text is visible.
+- Press Tab from the top of the page. Focus goes to the first tab, and the next Tab goes into the panel. The second and third tabs are skipped. That is roving tabindex working with HTML alone.
+- In the Elements panel, select the second tab and open the **Accessibility** tab ([The accessibility tree](README.md#the-accessibility-tree)). It shows role `tab`, your text as the name, and selected `false`. Select a panel: role `tabpanel`, with its tab's text as its name.
+
+---
+
+### Stage 2: CSS
+
+**Goal:** it looks like a tab strip, and the selected tab is obvious.
+
+**Lessons:** [1.3 Enough CSS](README.md#13-enough-css), [Showing and hiding](README.md#showing-and-hiding-hidden)
+
+**Steps.** In a `<style>` block:
+
+1. Lay the tablist out in a row (flexbox), with a line under it.
+2. Style `[role="tab"]` as a tab: padding and a border.
+3. Style `[role="tab"][aria-selected="true"]` so the selected tab is different in at least one way that is **not** colour.
+4. Give the panels some padding. Do not give them a `display`.
+
+**Hint:** use attribute selectors here, not classes. When Stage 4 changes `aria-selected`, the look changes with it and you write no extra code.
+
+**Check:**
+
+- In the Elements panel, change the first tab's `aria-selected` to `"false"` and the second's to `"true"` by hand. The highlight moves. Put them back.
+- Take `hidden` off a panel by hand. It appears. Put it back.
+- Your focus outline from Base.css is still visible on the tabs.
+
+---
+
+### Stage 3: Find each component
+
+**Goal:** the script finds every `data-js="tabs"` element and collects its parts.
+
+**Lessons:** [1.5 Selecting elements](README.md#15-selecting-elements), [NodeList](README.md#nodelist)
+
+**Steps:**
+
+1. Write a function `setUpTabs(container)`. Everything else in this exercise goes inside it, so each component gets its own variables.
+2. In it, find the tablist **inside `container`**, then the tabs inside the tablist. Turn the tabs into a real array.
+3. At the bottom of the file, loop over every `[data-js="tabs"]` on the page and call `setUpTabs` on each.
+
+**Hint:** spreading a NodeList into `[...]` gives an array.
+
+**Check:** temporarily `console.log` the tabs array inside `setUpTabs`. You see an array of three buttons, and `Array.isArray` on it is `true`. Remove the log.
+
+---
+
+### Stage 4: `selectTab`
+
+**Goal:** one function that makes any tab the selected one.
+
+**Lessons:** [1.6 Reading and writing elements](README.md#16-reading-and-writing-elements), [1.7 Attributes versus properties](README.md#17-attributes-versus-properties), [`tabindex`](README.md#tabindex)
+
+**Steps.** Write `selectTab(selected)` inside `setUpTabs`. It loops over **all** the tabs, and for each one:
+
+1. Works out whether this tab is the selected one.
+2. Sets `aria-selected` to `"true"` or `"false"`.
+3. Sets its tab index to `0` if selected, `-1` if not. This is the roving part.
+4. Finds its panel using the tab's `aria-controls` value, and hides or shows it.
+
+After the loop, focus the selected tab.
+
+**Hints:**
+
+- The property is `tabIndex`, with a capital I. `setAttribute('tabindex', ...)` also works.
+- `hidden` is a boolean property, so you can set it to `true` or `false` directly ([1.7](README.md#17-attributes-versus-properties)).
+- Update every tab, not only the old one and the new one. Then you never have to remember which one was selected before.
+
+**Check:** temporarily add `selectTab(tabs[2])` at the end of `setUpTabs` and reload. Weather is highlighted, its panel shows, the others are hidden, and focus is on the Weather tab. Press Tab: focus goes into the Weather panel. Press Shift+Tab: focus goes back to Weather, not to News. Remove the test line.
+
+---
+
+### Stage 5: Clicking
+
+**Goal:** clicking a tab selects it.
+
+**Lessons:** [2.1 Events](README.md#21-events), [2.2 Bubbling and event delegation](README.md#22-bubbling-and-event-delegation)
+
+**Steps:**
+
+1. Add one `click` listener on the tablist.
+2. Find the tab that was clicked. If there is one, pass it to `selectTab`.
+
+**Hint:** use `closest` with the tab role, as you did for the delete button in Exercise 1. That keeps working if a tab later gets an icon inside it.
+
+**Check:**
+
+- Clicking each tab shows its panel, and only its panel.
+- Clicking the empty space in the tablist, beside the tabs, does nothing and causes no error.
+- In Safari, click a tab and then press Tab. Focus goes into that tab's panel. This only works because `selectTab` focuses the tab.
+
+---
+
+### Stage 6: The keyboard
+
+**Goal:** Left and Right Arrow move between tabs and wrap around at the ends. Home and End jump to the first and last tab.
+
+**Lessons:** [Keyboard events](README.md#keyboard-events), [Keys a user expects to work](README.md#keys-a-user-expects-to-work), [2.3 preventDefault and stopPropagation](README.md#23-preventdefault-and-stoppropagation), and Module 1's lookup tables
+
+**Steps:**
+
+1. **Outside** `setUpTabs`, write a small function that takes a key name, the current index, and the number of tabs. It returns the index to move to, or `undefined` for any key tabs do not handle. It touches no DOM at all.
+   - `Home` returns the first index, and `End` the last.
+   - For the arrows, look the key up in an object such as `{ ArrowLeft: -1, ArrowRight: 1 }` to get an offset.
+   - Wrap with `(index + offset + count) % count`.
+2. Inside `setUpTabs`, add one `keydown` listener on the tablist.
+3. In it, find the index of the focused tab in your array, and ask your function for the next index.
+4. If the key came from something that is not a tab, or your function returned `undefined`, return without doing anything.
+5. Otherwise call `preventDefault()`, then `selectTab` with the tab at the new index.
+
+**Hints:**
+
+- Work out the wrap on paper first, with three tabs. Left from index 0: `(0 - 1 + 3) % 3` is `2`. Without the `+ count`, JavaScript's `%` gives `-1`.
+- Why keep the key function outside `setUpTabs`, with no DOM in it? It does pure arithmetic, so you can test it on its own and every component can share it.
+- Step 4 must come before step 5. If `preventDefault` runs for every key, the Tab key stops working.
+- `event.key` for the arrows is `'ArrowLeft'` and `'ArrowRight'`. Check the spelling, because a typo here fails silently.
+
+**Check (keyboard only):**
+
+- Tab into the strip. Right Arrow goes News → Sports → Weather → News. Left Arrow goes the other way and wraps from News to Weather.
+- Home goes to News, and End goes to Weather.
+- Each arrow press also changes the visible panel.
+- Make the window short so the page can scroll. The arrows, Home, and End do not scroll the page while focus is on a tab.
+- Tab still leaves the strip and goes into the panel. Up and Down Arrow do nothing.
+
+---
+
+### Stage 7: Two components on one page
+
+**Goal:** prove the "a page could hold several" requirement.
+
+**Lessons:** [1.5 Selecting elements](README.md#15-selecting-elements)
+
+**Steps:**
+
+1. Copy the whole `data-js="tabs"` block and paste it below the first one.
+2. Change **every** `id`, `aria-controls`, and `aria-labelledby` in the copy so that no id appears twice on the page. Change the tablist's `aria-label` too, so the screen reader can tell the two groups apart.
+
+**Check:**
+
+- Clicking or arrowing in one component never changes the other one.
+- Tab from the first component's panel goes to the second component's selected tab.
+- If one component controls the other, look for a `document.querySelector` that should be `container.querySelector`, or for an id that appears twice.
+
+You can delete the copy afterwards or keep it. The JavaScript should not need to change either way.
+
+---
+
+### Stage 8: Listen with VoiceOver
+
+**Goal:** the screen reader announces everything the "Done when" asks for.
+
+**Lessons:** [Testing with the keyboard](README.md#testing-with-the-keyboard), [Testing with VoiceOver](README.md#testing-with-voiceover)
+
+**Steps:**
+
+1. Turn VoiceOver on with `Cmd+F5`.
+2. Tab into the strip and listen. Then press Right Arrow and listen again.
+3. Tab into the panel and listen.
+
+**Check.** On a tab, you should hear all four of these:
+
+- its name ("Sports")
+- its role ("tab")
+- its state ("selected")
+- its position ("2 of 3")
+
+The exact wording and order depend on the browser. In the panel you should hear that it is a tab panel, its name taken from its tab, and its text.
+
+If the position is missing, check that the tabs are direct children of the tablist. If "selected" is wrong, check that `aria-selected` is being set as a string.
+
+---
+
+### Final check
+
+The original "Done when" conditions and requirements, plus the unstated ones above, as a checklist:
+
+- [ ] Three `button` tabs with `role="tab"` sit directly inside a `role="tablist"` that has an `aria-label`.
+- [ ] Each tab has a unique `id`, `aria-controls` naming its panel, and `aria-selected` as `"true"` or `"false"`.
+- [ ] Each panel has `role="tabpanel"`, `aria-labelledby` naming its tab, and `tabindex="0"`. Unselected panels have `hidden`.
+- [ ] The HTML is correct before the JavaScript runs.
+- [ ] The selected tab looks different in more than colour, styled from `[aria-selected="true"]`.
+- [ ] Clicking a tab selects it, shows its panel, and focuses it.
+- [ ] Left and Right Arrow move and wrap. Home and End go to the first and last tab.
+- [ ] Only the selected tab has `tabindex="0"`, so Tab goes from the strip into the panel.
+- [ ] The handled keys do not scroll the page. Tab and every other key still work as normal.
+- [ ] There is one `selectTab` function, and both handlers go through it.
+- [ ] There is one `click` and one `keydown` listener per component, both on the tablist.
+- [ ] Each `data-js="tabs"` element is set up separately, and two on one page do not affect each other.
+- [ ] VoiceOver announces name, role, selected state, and "2 of 3" style position.
+- [ ] No errors in the Console.
+
+When every box is ticked, compare your code with the solution in [README.md](README.md#exercise-2-tabs-component). Then read the paragraph under the solution about automatic and manual activation, and work out which one you would pick if each panel loaded its content with `fetch`.
