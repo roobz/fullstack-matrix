@@ -16,7 +16,13 @@ const setUpTabs = (container) => {
     selected.focus();
   };
 
-  selectTab(tabs[2]);
+  tablist.addEventListener('click', (event) => {
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab) {
+      return;
+    }
+    selectTab(tab);
+  });
 
 };
 
